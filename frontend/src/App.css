@@ -1,0 +1,512 @@
+/* ==========================================================================
+   집밥 Agent — Pastel & Glassmorphism Design System (선명한 테두리 보정판)
+   ========================================================================== */
+
+:root {
+  /* 1. 반투명 유리 서피스 (Glassmorphism) */
+  --glass-main: rgba(255, 255, 255, 0.72);
+  --glass-card: rgba(255, 255, 255, 0.88);
+  --glass-card-hover: #ffffff;
+  --glass-input: rgba(255, 255, 255, 0.85);
+
+  /* 2. 선명한 테두리 & 입체 그림자 (평소에도 외곽선이 또렷하게 보이도록 보정) */
+  --border-frame: #e2dce9;          /* 전체 앱 외곽선 */
+  --border-card: #dcd5e6;           /* 카드 기본 테두리 */
+  --border-input: #d2c9de;          /* 입력창·칩 기본 테두리 */
+  --border-coral-soft: #ffb5a3;     /* 은은한 코랄 포인트 테두리 */
+
+  --shadow-glass: 0 12px 36px rgba(64, 48, 96, 0.08);
+  --shadow-card: 0 4px 16px rgba(64, 48, 96, 0.045);
+  --shadow-hover: 0 10px 24px rgba(255, 107, 74, 0.16);
+
+  /* 3. 텍스트 계층 */
+  --ink-primary: #221d2e;
+  --ink-secondary: #585168;
+  --ink-muted: #8a829c;
+
+  /* 4. 포인트 컬러 (코랄 오렌지 & 민트) */
+  --accent-coral: #ff6b4a;
+  --accent-coral-gradient: linear-gradient(135deg, #ff7a59 0%, #ff5864 100%);
+  --accent-coral-soft: #fff0ec;
+  --accent-mint-bg: #eef9f3;
+  --accent-mint-border: #b6e3cb;
+  --accent-mint-ink: #157347;
+
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 파스텔 메쉬 그라데이션 배경 */
+body {
+  background:
+    radial-gradient(circle at 12% 18%, #ffe3d8 0%, transparent 42%),
+    radial-gradient(circle at 88% 15%, #e4dfff 0%, transparent 45%),
+    radial-gradient(circle at 75% 85%, #d9f3ec 0%, transparent 45%),
+    linear-gradient(135deg, #fdf6f3 0%, #f4f1ff 50%, #eef8f5 100%);
+  background-attachment: fixed;
+  color: var(--ink-primary);
+  min-height: 100vh;
+  line-height: 1.5;
+}
+
+/* 메인 반투명 유리 프레임 */
+.app-container {
+  max-width: 1160px;
+  margin: 24px auto;
+  min-height: calc(100vh - 48px);
+  background: var(--glass-main);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1.5px solid var(--border-frame);
+  border-radius: 28px;
+  box-shadow: var(--shadow-glass);
+  padding-bottom: 44px;
+  overflow: hidden;
+}
+
+/* 상단 헤더 */
+.header {
+  background: rgba(255, 255, 255, 0.72);
+  border-bottom: 1.5px solid var(--border-frame);
+  color: var(--ink-primary);
+  padding: 24px 36px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.header-titles {
+  text-align: left;
+}
+
+.header h1 {
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.7px;
+  background: linear-gradient(135deg, #221d2e 30%, #ff6b4a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 4px;
+}
+
+.header p {
+  font-size: 13px;
+  color: var(--ink-secondary);
+  font-weight: 500;
+}
+
+/* 상단 4단계 진행 표시줄 */
+.step-nav {
+  display: flex;
+  justify-content: space-between;
+  background: rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(12px);
+  padding: 12px 36px;
+  border-bottom: 1.5px solid var(--border-frame);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  gap: 10px;
+}
+
+.step-btn {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.75);
+  border: 1.5px solid var(--border-card);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  padding: 10px 12px;
+  border-radius: 999px;
+  transition: all 0.22s var(--ease-smooth);
+}
+
+.step-btn:hover:not(:disabled) {
+  background: #ffffff;
+  border-color: var(--accent-coral);
+  color: var(--ink-primary);
+  transform: translateY(-1px);
+}
+
+.step-btn.active {
+  background: var(--accent-coral-gradient);
+  border-color: transparent;
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(255, 107, 74, 0.28);
+}
+
+.section {
+  padding: 28px 36px;
+}
+
+.section-title {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  margin-bottom: 6px;
+  color: var(--ink-primary);
+  text-align: left;
+}
+
+.section-desc {
+  font-size: 13px;
+  color: var(--ink-secondary);
+  margin-bottom: 14px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+/* 칩(태그) 버튼 — 선명한 테두리 적용 */
+.chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.chip {
+  padding: 8px 15px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-input);
+  background: #ffffff;
+  color: var(--ink-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-smooth);
+}
+
+.chip:hover {
+  border-color: var(--accent-coral);
+  background: var(--accent-coral-soft);
+  transform: translateY(-1px);
+}
+
+.chip.selected {
+  background: var(--accent-coral-soft);
+  border-color: var(--accent-coral);
+  color: var(--accent-coral);
+  font-weight: 700;
+}
+
+.preset-chip {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-input);
+  background: #ffffff;
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-smooth);
+}
+
+.preset-chip:hover,
+.preset-chip.selected {
+  background: var(--accent-coral-gradient);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(255, 107, 74, 0.24);
+}
+
+/* 입력창 — 평소에도 2번 사진처럼 또렷한 테두리 유지 */
+.input-box {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1.5px solid var(--border-coral-soft);
+  border-radius: 16px;
+  background: var(--glass-input);
+  color: var(--ink-primary);
+  font-size: 14px;
+  line-height: 1.55;
+  resize: none;
+  margin-bottom: 14px;
+  transition: all 0.2s var(--ease-smooth);
+}
+
+.input-box::placeholder {
+  color: var(--ink-muted);
+}
+
+.input-box:focus {
+  outline: none;
+  background: #ffffff;
+  border-color: var(--accent-coral);
+  box-shadow: 0 0 0 3.5px rgba(255, 107, 74, 0.14);
+}
+
+/* 메인 입체 그라데이션 버튼 */
+.primary-btn {
+  width: 100%;
+  padding: 16px;
+  background: var(--accent-coral-gradient);
+  color: #ffffff;
+  border: none;
+  border-radius: 18px;
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(255, 107, 74, 0.3);
+  transition: all 0.22s var(--ease-smooth);
+}
+
+.primary-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px rgba(255, 107, 74, 0.38);
+}
+
+.primary-btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.primary-btn:disabled {
+  background: linear-gradient(90deg, #ffbaa8 0%, #ffd5ca 50%, #ffbaa8 100%);
+  background-size: 200% 100%;
+  animation: shimmerLoad 1.5s infinite linear;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+@keyframes shimmerLoad {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* 토스페이먼츠 결제 버튼 */
+.toss-btn {
+  width: 100%;
+  padding: 16px;
+  background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 18px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  margin-top: 14px;
+  box-shadow: 0 8px 20px rgba(59, 130, 246, 0.26);
+  transition: all 0.22s var(--ease-smooth);
+}
+
+.toss-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px rgba(59, 130, 246, 0.34);
+}
+
+/* 글래스모피즘 카드 — 평소에도 테두리 라인이 선명하게 보이도록 보정 */
+.card {
+  background: var(--glass-card);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1.5px solid var(--border-card);
+  border-radius: 22px;
+  padding: 22px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-card);
+  text-align: left;
+}
+
+/* 추천 후보 & 크리에이터 레시피 카드 */
+.candidate-card {
+  background: var(--glass-card);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1.5px solid var(--border-card);
+  border-radius: 22px;
+  padding: 20px;
+  margin-bottom: 12px;
+  cursor: pointer;
+  box-shadow: var(--shadow-card);
+  transition: all 0.24s var(--ease-smooth);
+  text-align: left;
+}
+
+.candidate-card:hover {
+  background: var(--glass-card-hover);
+  border-color: var(--accent-coral);
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-hover);
+}
+
+.candidate-tag {
+  display: inline-block;
+  background: var(--accent-coral-soft);
+  border: 1px solid var(--border-coral-soft);
+  color: var(--accent-coral);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 11px;
+  border-radius: 999px;
+  margin-bottom: 8px;
+}
+
+/* AI 공감 메시지 배너 */
+.empathy-banner {
+  background: rgba(255, 248, 225, 0.9);
+  border: 1.5px solid #f5d67b;
+  color: #5c4300;
+  padding: 15px 18px;
+  border-radius: 18px;
+  font-size: 14px;
+  line-height: 1.55;
+  margin-bottom: 16px;
+  text-align: left;
+}
+
+/* 절약 금액 민트 배너 */
+.saving-banner {
+  background: var(--accent-mint-bg);
+  border: 1.5px solid var(--accent-mint-border);
+  color: var(--accent-mint-ink);
+  padding: 13px 14px;
+  border-radius: 14px;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: center;
+  margin-top: 14px;
+}
+
+.badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 2px;
+}
+
+.badge {
+  background: #ffffff;
+  border: 1px solid var(--border-input);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+/* 보유 양념 자동 제외 알림 박스 */
+.excluded-box {
+  background: var(--accent-mint-bg);
+  border: 1.5px solid var(--accent-mint-border);
+  color: var(--accent-mint-ink);
+  padding: 14px 16px;
+  border-radius: 18px;
+  font-size: 13.5px;
+  margin-bottom: 14px;
+  line-height: 1.45;
+  text-align: left;
+}
+
+/* 장바구니 리스트 */
+.cart-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 14px 0;
+  border-bottom: 1px dashed var(--border-input);
+}
+
+.cart-item:last-of-type {
+  border-bottom: none;
+}
+
+.cart-item input[type='checkbox'] {
+  accent-color: var(--accent-coral);
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  margin-right: 4px;
+  cursor: pointer;
+}
+
+.cart-links {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.cart-links a {
+  font-size: 12px;
+  text-decoration: none;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid var(--border-card);
+}
+
+/* 조리 단계 카드 */
+.step-card {
+  border: 1.5px solid var(--border-card);
+  border-radius: 18px;
+  padding: 16px 18px;
+  margin-bottom: 12px;
+  background: var(--glass-card);
+  transition: all 0.2s var(--ease-smooth);
+  text-align: left;
+}
+
+.step-card.active-step {
+  border-color: var(--accent-coral);
+  background: #ffffff;
+  box-shadow: 0 6px 18px rgba(255, 107, 74, 0.14);
+}
+
+/* 핸즈프리 음성 제어 바 */
+.voice-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: linear-gradient(135deg, #2b243d 0%, #3d3356 100%);
+  color: #ffffff;
+  padding: 15px 18px;
+  border-radius: 20px;
+  margin-bottom: 14px;
+  text-align: left;
+  box-shadow: 0 8px 20px rgba(43, 36, 61, 0.2);
+}
+
+.mic-btn {
+  background: var(--accent-coral-gradient);
+  color: #ffffff;
+  border: none;
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(255, 107, 74, 0.35);
+  transition: all 0.2s var(--ease-smooth);
+}
+
+.mic-btn:hover {
+  transform: scale(1.04);
+}
+
+/* 모바일 화면 자동 대응 */
+@media (max-width: 768px) {
+  .app-container {
+    margin: 0;
+    border-radius: 0;
+    border: none;
+  }
+  .header,
+  .step-nav,
+  .section {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}

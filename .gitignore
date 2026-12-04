@@ -1,0 +1,13 @@
+# 1. API 키 및 DB 비밀번호 파일 (절대 업로드 금지)
+.env
+backend/.env
+ai_pipeline/.env
+
+# 2. 용량이 큰 라이브러리 및 파이썬 가상환경 폴더
+node_modules/
+frontend/node_modules/
+backend/node_modules/
+__pycache__/
+*.pyc
+venv/
+.venv/
