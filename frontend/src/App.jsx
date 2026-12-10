@@ -3,13 +3,16 @@ import axios from 'axios';
 import { loadTossPayments } from '@tosspayments/tosspayments-sdk';
 import './App.css';
 
+// 백엔드 API 서버 주소 및 토스페이먼츠 테스트 클라이언트 키
 const API_BASE = 'http://localhost:8000';
 const TOSS_CLIENT_KEY = 'test_ck_D5GePWvyJnrK0W0k6q8gLzN97Eoq';
 
+// 주방 · 알레르기 설정용 기본 선택지 목록
 const SEASONING_OPTIONS = ['진간장', '고춧가루', '다진마늘', '식용유', '설탕', '고추장', '된장', '참기름'];
 const KITCHEN_OPTIONS = ['1구 인덕션', '2구 이상 가스레인지', '프라이팬', '냄비', '전자레인지', '에어프라이어'];
 const ALLERGY_OPTIONS = ['새우/갑각류', '계란', '우유/유제품', '땅콩/견과류', '오이', '고수', '버섯', '돼지고기'];
 
+// 1단계에서 바로 눌러 쓸 수 있는 상황·기분별 추천 문구 프리셋
 const MOOD_PRESETS = [
   { label: '🌧️ 비 오고 피곤할 때', text: '비 오고 피곤해서 15분 만에 설거지 적게 나오는 따뜻한 집밥 추천해줘' },
   { label: '🔥 스트레스 받아 매운맛 땡길 때', text: '오늘 스트레스 많이 받아서 화끈하고 매콤한 1~2인분 집밥 먹고 싶어' },
@@ -17,17 +20,88 @@ const MOOD_PRESETS = [
   { label: '🏃 퇴근 후 10분 초스피드', text: '퇴근하고 너무 배고파서 10분 안에 프라이팬 하나로 끝나는 초간단 요리 알려줘' },
 ];
 
+// 요리 이름에 맞는 대표 음식 사진 URL 반환 (외부 이미지 로드 실패 시 기본 음식 사진으로 폴백)
+const DEFAULT_FOOD_IMG =
+  'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=600&q=80';
+
+const getRecipeImage = (recipeName = '', youtubeVideo = null) => {
+  if (youtubeVideo?.videoId) {
+    return `https://i.ytimg.com/vi/${youtubeVideo.videoId}/hqdefault.jpg`;
+  }
+  const name = recipeName.toLowerCase();
+  if (name.includes('볶음밥') || name.includes('덮밥') || name.includes('비빔')) {
+    return 'https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=600&q=80';
+  }
+  if (name.includes('제육') || name.includes('돼지') || name.includes('고기') || name.includes('불고기')) {
+    return 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=600&q=80';
+  }
+  if (name.includes('찌개') || name.includes('국') || name.includes('탕') || name.includes('순두부')) {
+    return 'https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=600&q=80';
+  }
+  if (name.includes('두부') || name.includes('조림')) {
+    return 'https://images.unsplash.com/photo-1546069901-d5bfd2cbfb1f?auto=format&fit=crop&w=600&q=80';
+  }
+  if (name.includes('면') || name.includes('파스타') || name.includes('국수') || name.includes('라면')) {
+    return 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=600&q=80';
+  }
+  return DEFAULT_FOOD_IMG;
+};
+
+// 식재료 이름에 맞는 아이콘/이미지 반환
+const getIngredientEmoji = (name = '') => {
+  if (name.includes('돼지') || name.includes('고기') || name.includes('삼겹') || name.includes('앞다리')) return '🥩';
+  if (name.includes('소고기') || name.includes('차돌')) return '🍖';
+  if (name.includes('닭')) return '🍗';
+  if (name.includes('양파')) return '🧅';
+  if (name.includes('대파') || name.includes('파')) return '🌱';
+  if (name.includes('고추') || name.includes('청양')) return '🌶️';
+  if (name.includes('두부')) return '🧈';
+  if (name.includes('계란') || name.includes('달걀')) return '🥚';
+  if (name.includes('김치')) return '🥬';
+  if (name.includes('버섯')) return '🍄';
+  if (name.includes('마늘')) return '🧄';
+  if (name.includes('당근')) return '🥕';
+  if (name.includes('감자')) return '🥔';
+  if (name.includes('새우') || name.includes('오징어')) return '🦐';
+  return '🥗';
+};
+
+// 1단계 AI 맞춤 추천창 상단 썸네일 스트립 데이터
+const QUICK_VISUAL_THUMBS = [
+  {
+    title: '달걀 덮밥',
+    img: 'https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=400&q=80',
+    prompt: '퇴근 후 10분 만에 프라이팬 하나로 만드는 달걀 간장 덮밥 스타일 추천해줘',
+  },
+  {
+    title: '매콤 제육볶음',
+    img: 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=400&q=80',
+    prompt: '스트레스 풀리는 매콤달콤한 1인분 제육볶음 스타일 집밥 추천해줘',
+  },
+  {
+    title: '김치 두부조림',
+    img: 'https://images.unsplash.com/photo-1546069901-d5bfd2cbfb1f?auto=format&fit=crop&w=400&q=80',
+    prompt: '두부와 김치를 활용한 가성비 좋은 칼칼한 반찬 겸 한끼 요리 추천해줘',
+  },
+  {
+    title: '얼큰 순두부찌개',
+    img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=400&q=80',
+    prompt: '비 오는 날 따뜻하게 먹기 좋은 15분 얼큰 찌개 요리 추천해줘',
+  },
+  {
+    title: '원팬 볶음면',
+    img: 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=400&q=80',
+    prompt: '설거지 적게 나오는 10분 초간단 원팬 볶음면 요리 추천해줘',
+  },
+];
+
 export default function App() {
-  // 통합 단계(Page) 상태:
-  // 'settings' (주방·알레르기 설정)
-  // 'input'    (1페이지: AI 메뉴 추천 조건 입력)
-  // 'select'   (2페이지: AI 추천 후보 3가지 중 1가지 선택)
-  // 'cart'     (3페이지: 스마트 장바구니 & 결제)
-  // 'cook'     (4페이지: 핸즈프리 동영상 조리 모드)
-  // 'creator'  (크리에이터 피드)
+  // 현재 활성 페이지 상태:
+  // 'settings'(주방·알레르기 설정) | 'input'(1. AI 메뉴 추천) | 'select'(2. 메뉴 선택)
+  // 'cart'(3. 장바구니 & 결제) | 'cook'(4. 핸즈프리 조리) | 'creator'(크리에이터 피드)
   const [currentPage, setCurrentPage] = useState('input');
 
-  // 주방 · 양념 · 알레르기 설정
+  // [설정 상태] 브라우저 localStorage에 자동 저장되는 주방·양념·제외 재료 정보
   const [ownedSeasonings, setOwnedSeasonings] = useState(() => {
     const saved = localStorage.getItem('zipbab_seasonings');
     return saved ? JSON.parse(saved) : ['진간장', '고춧가루', '다진마늘', '식용유'];
@@ -54,6 +128,7 @@ export default function App() {
     localStorage.setItem('zipbab_disliked', JSON.stringify(dislikedIngredients));
   }, [dislikedIngredients]);
 
+  // 사용자가 직접 입력한 못 먹는/알레르기 재료를 목록에 추가
   const handleAddCustomDislike = () => {
     const trimmed = customDislikeText.trim();
     if (trimmed && !dislikedIngredients.includes(trimmed)) {
@@ -62,7 +137,7 @@ export default function App() {
     }
   };
 
-  // AI 추천 & 남은 재료
+  // [추천 및 냉장고 재료 상태]
   const [moodInput, setMoodInput] = useState(MOOD_PRESETS[0].text);
   const [skillLevel, setSkillLevel] = useState('초급');
   const [remainingText, setRemainingText] = useState('');
@@ -70,13 +145,14 @@ export default function App() {
   const [selectedRemainingIds, setSelectedRemainingIds] = useState([]);
   const [loading, setLoading] = useState(false);
 
+  // [AI 추천 결과 및 선택된 레시피·장바구니 상태]
   const [empathyMessage, setEmpathyMessage] = useState('');
   const [agentLogs, setAgentLogs] = useState([]);
   const [candidateRecipes, setCandidateRecipes] = useState([]);
   const [recipeData, setRecipeData] = useState(null);
   const [selectedItemIds, setSelectedItemIds] = useState([]);
 
-  // 크리에이터 피드
+  // [크리에이터 피드 상태]
   const [creatorRecipes, setCreatorRecipes] = useState([]);
   const [showUploadForm, setShowUploadForm] = useState(false);
   const [newCreatorForm, setNewCreatorForm] = useState({
@@ -91,7 +167,7 @@ export default function App() {
     stepsText: '재료를 먹기 좋은 크기로 손질합니다.\n팬에 기름을 두르고 중불에서 5분간 볶아 완성합니다.',
   });
 
-  // 핸즈프리 조리 모드
+  // [4단계 핸즈프리 조리 모드 상태]
   const [currentCookStep, setCurrentCookStep] = useState(0);
   const [timerSeconds, setTimerSeconds] = useState(0);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
@@ -99,7 +175,7 @@ export default function App() {
   const [voiceLog, setVoiceLog] = useState('음성 명령 대기 중 ("다음", "이전", "타이머 시작")');
   const timerRef = useRef(null);
 
-  // 실시간 요리 Q&A RAG 챗봇
+  // [4단계 실시간 요리 Q&A RAG 챗봇 상태]
   const [qaInput, setQaInput] = useState('');
   const [qaLoading, setQaLoading] = useState(false);
   const [qaMessages, setQaMessages] = useState([
@@ -109,6 +185,7 @@ export default function App() {
     },
   ]);
 
+  // 현재 레시피·단계·주방도구 정보를 함께 담아 요리 Q&A 답변 요청
   const handleAskCookQa = async (customQuestion) => {
     const q = (customQuestion ?? qaInput).trim();
     if (!q || qaLoading) return;
@@ -151,6 +228,7 @@ export default function App() {
     }
   };
 
+  // DB에서 냉장고 남은 재료 목록 조회
   const fetchRemainingIngredients = async () => {
     try {
       const res = await axios.get(`${API_BASE}/api/remaining`);
@@ -160,6 +238,7 @@ export default function App() {
     }
   };
 
+  // DB에서 크리에이터 레시피 피드 조회
   const fetchCreatorRecipes = async () => {
     try {
       const res = await axios.get(`${API_BASE}/api/creator-recipes`);
@@ -174,10 +253,12 @@ export default function App() {
     fetchCreatorRecipes();
   }, []);
 
+  // 배열 상태(선택 칩, 체크박스 등) 토글 헬퍼
   const toggleList = (list, setList, value) => {
     setList(list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
   };
 
+  // 쉼표로 구분된 자투리 재료를 냉장고 DB에 등록
   const handleAddRemaining = async () => {
     const items = remainingText
       .split(',')
@@ -194,6 +275,7 @@ export default function App() {
     }
   };
 
+  // 냉장고 DB에서 선택한 재료 삭제
   const handleDeleteRemaining = async (id) => {
     try {
       await axios.delete(`${API_BASE}/api/remaining/${id}`);
@@ -203,15 +285,15 @@ export default function App() {
     }
   };
 
-  // [1페이지 -> 2페이지 이동] AI 추천 요청 후 메뉴 선택 페이지로 전환
+  // [1페이지 -> 2페이지] AI 맞춤 요리 3가지 추천 요청 후 메뉴 선택 화면으로 이동
   const handleGetRecommendation = async () => {
     if (!moodInput.trim()) return alert('오늘의 기분이나 상황을 입력해주세요!');
     setLoading(true);
     setCandidateRecipes([]);
     try {
       const remainingNames = dbRemainingList
-      .filter((item) => selectedRemainingIds.includes(item.id))
-      .map((item) => item.ingredient_name);
+        .filter((item) => selectedRemainingIds.includes(item.id))
+        .map((item) => item.ingredient_name);
 
       const res = await axios.post(`${API_BASE}/api/recommend`, {
         moodInput,
@@ -227,7 +309,7 @@ export default function App() {
         setEmpathyMessage(res.data.data.empathyMessage);
         setAgentLogs(res.data.data.agentLogs || []);
         setCandidateRecipes(list);
-        setCurrentPage('select'); // 👉 2페이지(메뉴 1가지 선택)로 자동 전환!
+        setCurrentPage('select');
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     } catch (err) {
@@ -238,7 +320,7 @@ export default function App() {
     }
   };
 
-  // [2페이지 -> 3페이지 이동] 마음에 드는 메뉴 1가지 선택 시 스마트 장바구니 페이지로 전환
+  // [2페이지 -> 3페이지] 후보 1개 선택 시 보유 양념 제외 처리 후 장바구니로 이동
   const handleSelectCandidate = (recipe) => {
     const autoExcluded = [];
     const filteredCart = [];
@@ -274,10 +356,11 @@ export default function App() {
       setTimerSeconds(normalizedRecipe.steps[0].timerSeconds || 180);
     }
 
-    setCurrentPage('cart'); // 👉 3페이지(스마트 장바구니 & 결제)로 자동 전환!
+    setCurrentPage('cart');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // 새 크리에이터 레시피 등록
   const handleCreateCreatorRecipe = async (e) => {
     e.preventDefault();
     if (!newCreatorForm.recipeName.trim()) return alert('요리 이름을 입력해주세요.');
@@ -302,6 +385,7 @@ export default function App() {
     }
   };
 
+  // 크리에이터 레시피 좋아요 증가
   const handleLikeCreatorRecipe = async (e, id) => {
     e.stopPropagation();
     try {
@@ -312,6 +396,7 @@ export default function App() {
     }
   };
 
+  // 장바구니 선택 항목 합계 및 배달 음식(18,000원 기준) 대비 절약 금액 계산
   const selectedCartItems = recipeData
     ? recipeData.cartItems.filter((item) => selectedItemIds.includes(item.id))
     : [];
@@ -319,6 +404,7 @@ export default function App() {
   const deliveryComparePrice = 18000;
   const savedMoney = Math.max(0, deliveryComparePrice - totalCartPrice);
 
+  // 선택한 장바구니 식재료를 냉장고(남은 재료 DB)에 저장
   const savePurchasedToRemaining = async () => {
     if (selectedCartItems.length === 0) return;
     await axios.post(`${API_BASE}/api/remaining`, {
@@ -331,6 +417,7 @@ export default function App() {
     await fetchRemainingIngredients();
   };
 
+  // 토스페이먼츠 테스트 결제 요청
   const handleTossPayment = async () => {
     if (totalCartPrice === 0) return alert('결제할 식재료를 1개 이상 선택해주세요.');
     try {
@@ -351,7 +438,7 @@ export default function App() {
     }
   };
 
-  // [3페이지 -> 4페이지 이동] 결제 완료 후 핸즈프리 조리 모드 페이지로 전환
+  // [3페이지 -> 4페이지] 주문/조리 시작 처리 후 핸즈프리 조리 모드로 전환
   const handleQuickDemoOrder = async () => {
     if (selectedCartItems.length > 0) {
       await savePurchasedToRemaining();
@@ -359,34 +446,32 @@ export default function App() {
     } else {
       alert('집에 있는 재료만으로 바로 요리를 시작합니다! (식비 0원 절약 🎉)');
     }
-    setCurrentPage('cook'); // 👉 4페이지(핸즈프리 동영상 조리 모드)로 자동 전환!
+    setCurrentPage('cook');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  // [4페이지] 요리 완료 시 레시피 재료 + 선택한 냉장고 재료 모두 수량 자동 차감
+
+  // [4페이지] 요리 완료 시 사용한 재료만큼 냉장고 잔여 수량 차감 후 1페이지로 복귀
   const handleCompleteCooking = async () => {
     try {
-      // 1. 장바구니에 담긴 재료
       const cartUsed = (recipeData?.cartItems || []).map((item) => ({
         name: item.name,
         requiredAmount: item.requiredAmount,
       }));
 
-      // 2. 1단계에서 냉장고에서 직접 클릭해 선택한 재료 (예: 두부)
       const fridgeUsed = dbRemainingList
         .filter((item) => selectedRemainingIds.includes(item.id))
         .map((item) => ({
           name: item.ingredient_name,
-          requiredAmount: '0.5', // 기본 절반(0.5 단위) 차감
+          requiredAmount: '0.5',
         }));
 
-      // 중복 제거 후 병합
       const mergedMap = new Map();
       [...fridgeUsed, ...cartUsed].forEach((u) => mergedMap.set(u.name, u));
       const usedItems = Array.from(mergedMap.values());
 
       if (usedItems.length > 0) {
         await axios.post(`${API_BASE}/api/remaining/consume`, { usedItems });
-        setSelectedRemainingIds([]); // 선택 초기화
+        setSelectedRemainingIds([]);
         await fetchRemainingIngredients();
       }
       alert('요리 완료! 사용한 재료만큼 냉장고 남은 수량이 자동으로 차감되었습니다.');
@@ -396,6 +481,7 @@ export default function App() {
     }
   };
 
+  // 1초 간격 카운트다운 타이머 동작
   useEffect(() => {
     if (isTimerRunning && timerSeconds > 0) {
       timerRef.current = setInterval(() => {
@@ -408,6 +494,7 @@ export default function App() {
     return () => clearInterval(timerRef.current);
   }, [isTimerRunning, timerSeconds]);
 
+  // 브라우저 음성 인식(Web Speech API)으로 조리 단계·타이머 제어
   const startVoiceCommand = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
@@ -456,13 +543,14 @@ export default function App() {
     recognition.start();
   };
 
+  // 초(sec) 단위를 MM:SS 문자열로 변환
   const formatTime = (sec) => {
     const m = String(Math.floor(sec / 60)).padStart(2, '0');
     const s = String(sec % 60).padStart(2, '0');
     return `${m}:${s}`;
   };
 
-return (
+  return (
     <div
       className="app-container"
       style={{
@@ -540,7 +628,7 @@ return (
         </nav>
       )}
 
-      {/* ==================== [0페이지] 주방 · 양념 · 알레르기 설정 (PC 3열 그리드) ==================== */}
+      {/* ==================== [설정 페이지] 주방 · 양념 · 알레르기 설정 ==================== */}
       {currentPage === 'settings' && (
         <div className="section" style={{ padding: '28px 36px' }}>
           <div
@@ -645,23 +733,25 @@ return (
         </div>
       )}
 
-{/* ==================== [1페이지] AI 메뉴 추천 입력 화면 (PC 2열 레이아웃) ==================== */}
+      {/* ==================== [1페이지] AI 메뉴 추천 입력 화면 ==================== */}
       {currentPage === 'input' && (
-        <div className="section" style={{ padding: '28px 36px' }}>
+        <div className="section" style={{ padding: '24px 32px' }}>
           <div
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))',
-              gap: '24px',
+              gap: '22px',
               alignItems: 'start',
             }}
           >
-            {/* 왼쪽 열: 기분 및 상황 입력 */}
+            {/* 왼쪽 열: AI 맞춤 추천창 (사진 없이 프리셋 칩 + 입력창 + 추천 버튼) */}
             <div className="card" style={{ marginBottom: 0 }}>
-              <h2 className="section-title">💬 오늘 어떤 집밥이 끌리시나요?</h2>
-              <p className="section-desc">상황 버튼을 누르거나 기분·조리 조건을 직접 적어주세요.</p>
+              <h2 className="section-title">🤖 AI 맞춤 추천창</h2>
+              <p className="section-desc">
+                상황 버튼을 누르거나 오늘의 기분·조리 조건을 직접 적어주세요.
+              </p>
 
-              <div className="chip-group" style={{ marginBottom: '14px' }}>
+              <div className="chip-group" style={{ marginBottom: '12px' }}>
                 {MOOD_PRESETS.map((preset) => (
                   <button
                     key={preset.label}
@@ -686,9 +776,8 @@ return (
               </button>
             </div>
 
-            {/* 오른쪽 열: 통합된 냉장고 보관/추가 카드 + 요리 난이도 선택 카드 */}
+            {/* 오른쪽 열: 냉장고 보관/추가 통합 카드 + 요리 난이도 선택 카드 */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-              {/* 1. 냉장고 재료 통합 관리 카드 (조회 + 선택 + 추가) */}
               <div className="card" style={{ background: '#eef9f3', borderColor: '#b6e3cb', marginBottom: 0 }}>
                 <strong style={{ fontSize: '15px', color: '#157347', display: 'block' }}>
                   🥬 냉장고에 보관 중인 재료
@@ -697,7 +786,6 @@ return (
                   오늘 요리에 쓸 재료만 클릭해서 선택하거나, 새 자투리 재료를 추가하세요.
                 </span>
 
-                {/* 보관 중인 재료 칩 목록 */}
                 {dbRemainingList.length > 0 ? (
                   <>
                     <div className="chip-group" style={{ marginTop: '12px', marginBottom: '8px' }}>
@@ -745,7 +833,7 @@ return (
                       })}
                     </div>
                     <p style={{ fontSize: '11.5px', color: '#2b7a52', marginBottom: '12px' }}>
-                      * 재료를 클릭하면 주황색으로 선택되어 우선 반영되고, 오른쪽 ✕를 누르면 목록에서 삭제됩니다.
+                      • 재료를 클릭하면 선택되어 추천에 우선 반영되고, 오른쪽 ✕를 누르면 목록에서 삭제됩니다.
                     </p>
                   </>
                 ) : (
@@ -754,14 +842,7 @@ return (
                   </p>
                 )}
 
-                {/* 구분선 및 자투리 재료 추가 입력창 통합 */}
-                <div
-                  style={{
-                    borderTop: '1px dashed #9fd4b8',
-                    paddingTop: '12px',
-                    marginTop: '4px',
-                  }}
-                >
+                <div style={{ borderTop: '1px dashed #9fd4b8', paddingTop: '12px', marginTop: '4px' }}>
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <input
                       type="text"
@@ -788,7 +869,6 @@ return (
                 </div>
               </div>
 
-              {/* 2. 요리 난이도 선택 카드 (하단에 독립 유지) */}
               <div className="card" style={{ marginBottom: 0 }}>
                 <h3 className="section-title" style={{ fontSize: '15px' }}>
                   👨‍🍳 요리 난이도 선택
@@ -810,10 +890,10 @@ return (
         </div>
       )}
 
-      {/* ==================== [2페이지] 마음에 드는 메뉴 1가지 선택 화면 (PC 3열 카드 그리드) ==================== */}
+      {/* ==================== [2페이지] 메뉴 선택 화면 (음식 이미지 카드 3열) ==================== */}
       {currentPage === 'select' && (
-        <div className="section" style={{ padding: '28px 36px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+        <div className="section" style={{ padding: '24px 32px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
             <button
               className="chip"
               style={{ fontWeight: '700', borderRadius: '12px' }}
@@ -821,44 +901,46 @@ return (
             >
               ← 1단계: 기분·조건 다시 입력
             </button>
-            <span style={{ fontSize: '13px', color: '#5c534d', fontWeight: '600' }}>2 / 4 단계</span>
+            <span style={{ fontSize: '13px', color: 'var(--text-sub)', fontWeight: '700' }}>2 / 4 단계</span>
           </div>
 
           <div className="empathy-banner">💛 {empathyMessage}</div>
 
           {agentLogs.length > 0 && (
-            <div
+            <details
               style={{
                 background: agentLogs.some((l) => l.includes('Node 3')) ? '#fff8eb' : '#f0f7ff',
                 border: `1px solid ${agentLogs.some((l) => l.includes('Node 3')) ? '#fbd38d' : '#bee3f8'}`,
                 borderRadius: '14px',
-                padding: '12px 16px',
-                marginBottom: '18px',
+                padding: '10px 16px',
+                marginBottom: '14px',
                 fontSize: '12.5px',
                 color: '#231f1d',
               }}
             >
-              <strong style={{ display: 'block', marginBottom: '4px', color: '#2b6cb0' }}>
+              <summary style={{ cursor: 'pointer', fontWeight: '700', color: '#2b6cb0' }}>
                 {agentLogs.some((l) => l.includes('Node 3'))
-                  ? '🔄 LangGraph AI 에이전트: 제약조건 위반 감지 및 맞춤 대체 재료 자동 교정 완료'
-                  : '🛡️ LangGraph AI 에이전트: pgvector RAG 검색 및 알레르기·주방환경 무결성 검증 통과'}
-              </strong>
-              {agentLogs.map((log, i) => (
-                <div key={i} style={{ color: '#4a5568', lineHeight: '1.45' }}>
-                  • {log}
-                </div>
-              ))}
-            </div>
+                  ? '🔄 알레르기·주방환경 맞춤 대체 재료가 자동 적용되었습니다 (상세 보기)'
+                  : '🛡️ 알레르기·주방환경 안전 검증 완료 (AI 검증 로그 보기)'}
+              </summary>
+              <div style={{ marginTop: '8px' }}>
+                {agentLogs.map((log, i) => (
+                  <div key={i} style={{ color: '#4a5568', lineHeight: '1.45' }}>
+                    • {log}
+                  </div>
+                ))}
+              </div>
+            </details>
           )}
 
-          <h2 className="section-title" style={{ fontSize: '18px', marginBottom: '14px' }}>
-            👇 마음에 드는 메뉴 1가지를 선택하세요 (클릭 시 장바구니로 이동)
+          <h2 className="section-title" style={{ fontSize: '18px', marginBottom: '12px' }}>
+            🍽️ 메뉴 선택 화면 (원하는 요리를 선택하세요)
           </h2>
 
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
               gap: '18px',
             }}
           >
@@ -870,32 +952,48 @@ return (
                 onClick={() => handleSelectCandidate(item)}
               >
                 <div>
+                  {/* 시안 AFTER: 음식 실사 이미지 영역 */}
+                  <div className="recipe-card-img-wrap">
+                    <img
+                      src={getRecipeImage(item.recipeName, item.youtubeVideo)}
+                      alt={item.recipeName}
+                      onError={(e) => {
+                        e.currentTarget.src = DEFAULT_FOOD_IMG;
+                      }}
+                    />
+                  </div>
+
                   <span className="candidate-tag">{item.tag || `추천 후보 ${index + 1}`}</span>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
-                    <h4 style={{ fontSize: '17px', fontWeight: '800', color: '#231f1d' }}>
+                    <h4 style={{ fontSize: '17px', fontWeight: '800', color: 'var(--text-main)' }}>
                       {item.recipeName}
                     </h4>
-                    <strong style={{ color: '#e65c2e', fontSize: '15px', whiteSpace: 'nowrap' }}>
-                      약 {item.totalPrice.toLocaleString()}원 →
+                    <strong style={{ color: 'var(--brand-orange)', fontSize: '16px', whiteSpace: 'nowrap' }}>
+                      {item.totalPrice.toLocaleString()}원
                     </strong>
                   </div>
-                  <p style={{ fontSize: '13px', color: '#5c534d', margin: '8px 0 12px' }}>
+                  <p style={{ fontSize: '13px', color: 'var(--text-sub)', margin: '8px 0 12px' }}>
                     {item.summary}
                   </p>
                 </div>
 
-                <div className="badge-row">
-                  <span className="badge">⏱ {item.cookingTime}</span>
-                  <span className="badge">난이도: {item.difficulty}</span>
-                  <span className="badge">구매 필요 {item.cartItems.length}종</span>
-                  {item.compatibilityScore !== null && item.compatibilityScore !== undefined && (
-                    <span
-                      className="badge"
-                      style={{ background: '#ebf8ff', color: '#2b6cb0', fontWeight: '700' }}
-                    >
-                      🧠 PyTorch 궁합도: {item.compatibilityScore}%
-                    </span>
-                  )}
+                <div>
+                  <div className="badge-row">
+                    <span className="badge">⏱ {item.cookingTime}</span>
+                    <span className="badge">난이도: {item.difficulty}</span>
+                    <span className="badge">구매 {item.cartItems.length}종</span>
+                    {item.compatibilityScore !== null && item.compatibilityScore !== undefined && (
+                      <span
+                        className="badge"
+                        style={{ background: '#ebf8ff', color: '#2b6cb0', fontWeight: '700' }}
+                      >
+                        🧠 궁합도 {item.compatibilityScore}%
+                      </span>
+                    )}
+                  </div>
+                  <button type="button" className="recipe-card-cta">
+                    선택하기 →
+                  </button>
                 </div>
               </div>
             ))}
@@ -903,10 +1001,10 @@ return (
         </div>
       )}
 
-      {/* ==================== [3페이지] 스마트 장바구니 & 결제 화면 (PC 2열 레이아웃) ==================== */}
+      {/* ==================== [3페이지] 소분 장보기 & 결제 화면 (식재료 카드 그리드 + 영수증) ==================== */}
       {currentPage === 'cart' && recipeData && (
-        <div className="section" style={{ padding: '28px 36px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+        <div className="section" style={{ padding: '24px 32px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
             <button
               className="chip"
               style={{ fontWeight: '700', borderRadius: '12px' }}
@@ -914,40 +1012,35 @@ return (
             >
               ← 2단계: 다른 메뉴 고르기
             </button>
-            <span style={{ fontSize: '13px', color: '#5c534d', fontWeight: '600' }}>3 / 4 단계</span>
+            <span style={{ fontSize: '13px', color: 'var(--text-sub)', fontWeight: '700' }}>3 / 4 단계</span>
           </div>
 
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))',
-              gap: '24px',
+              gridTemplateColumns: '1.35fr 0.85fr',
+              gap: '22px',
               alignItems: 'start',
             }}
           >
-            {/* 왼쪽 열: 메뉴 정보 + 보유 양념 제외 + 소분 신선 재료 목록 */}
+            {/* 왼쪽 열: 선택 요리 요약 + 소분 식재료 시각화 카드 그리드 */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div className="card" style={{ marginBottom: 0 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div className="card" style={{ marginBottom: 0, display: 'flex', gap: '16px', alignItems: 'center' }}>
+                <img
+                  src={getRecipeImage(recipeData.recipeName, recipeData.youtubeVideo)}
+                  alt={recipeData.recipeName}
+                  onError={(e) => {
+                    e.currentTarget.src = DEFAULT_FOOD_IMG;
+                  }}
+                  style={{ width: '84px', height: '84px', borderRadius: '14px', objectFit: 'cover', flexShrink: 0 }}
+                />
+                <div style={{ flex: 1 }}>
                   <h2 className="section-title">🍲 {recipeData.recipeName}</h2>
-                  {recipeData.creatorName && (
-                    <span className="candidate-tag" style={{ marginBottom: 0 }}>
-                      by {recipeData.creatorName}
-                    </span>
-                  )}
-                </div>
-                <div className="badge-row">
-                  <span className="badge">⏱ {recipeData.cookingTime}</span>
-                  <span className="badge">난이도: {recipeData.difficulty}</span>
-                  <span className="badge">{recipeData.servings || 1}인분 기준</span>
-                  {recipeData.compatibilityScore !== null && recipeData.compatibilityScore !== undefined && (
-                    <span
-                      className="badge"
-                      style={{ background: '#ebf8ff', color: '#2b6cb0', fontWeight: '700' }}
-                    >
-                      🧠 PyTorch 궁합도: {recipeData.compatibilityScore}%
-                    </span>
-                  )}
+                  <div className="badge-row" style={{ marginTop: '6px' }}>
+                    <span className="badge">⏱ {recipeData.cookingTime}</span>
+                    <span className="badge">난이도: {recipeData.difficulty}</span>
+                    <span className="badge">{recipeData.servings || 1}인분 기준</span>
+                  </div>
                 </div>
               </div>
 
@@ -959,8 +1052,8 @@ return (
               </div>
 
               <div className="card" style={{ marginBottom: 0 }}>
-                <h3 className="section-title" style={{ fontSize: '16px', marginBottom: '10px' }}>
-                  🛒 필요한 1~2인 소분 신선 재료
+                <h3 className="section-title" style={{ fontSize: '16px', marginBottom: '12px' }}>
+                  🛒 장보기 & 결제 화면 (필요한 1~2인 소분 식재료)
                 </h3>
 
                 {recipeData.cartItems.length === 0 ? (
@@ -972,63 +1065,85 @@ return (
                       padding: '14px',
                       fontSize: '13px',
                       color: '#235d3a',
-                      lineHeight: '1.5',
                     }}
                   >
-                    🎉 <strong>추가로 구매할 식재료가 없습니다!</strong>
-                    <br />
-                    집에 보유한 양념과 냉장고 재료만으로 바로 만들 수 있는 초절약 메뉴입니다.
+                    🎉 <strong>추가로 구매할 식재료가 없습니다!</strong> 보유 양념과 냉장고 재료만으로 바로 조리할 수 있습니다.
                   </div>
                 ) : (
-                  recipeData.cartItems.map((item) => (
-                    <div key={item.id} className="cart-item">
-                      <div style={{ flex: 1, paddingRight: '10px' }}>
-                        <label style={{ fontSize: '15px', cursor: 'pointer', color: '#231f1d' }}>
-                          <input
-                            type="checkbox"
-                            checked={selectedItemIds.includes(item.id)}
-                            onChange={() => toggleList(selectedItemIds, setSelectedItemIds, item.id)}
-                          />{' '}
-                          <strong>{item.name}</strong> ({item.unitLabel})
-                        </label>
-                        <p style={{ fontSize: '12px', color: '#5c534d', marginTop: '4px' }}>
-                          필요량: {item.requiredAmount}
-                        </p>
-                        <p style={{ fontSize: '12px', color: '#e65c2e', marginTop: '3px' }}>
-                          💡 {item.remainingTip}
-                        </p>
-                        <div className="cart-links">
-                          <a href={item.coupangUrl} target="_blank" rel="noreferrer" style={{ color: '#0073e9' }}>
-                            [쿠팡 로켓배송 ↗]
-                          </a>
-                          <a href={item.kurlyUrl} target="_blank" rel="noreferrer" style={{ color: '#5f0080' }}>
-                            [마켓컬리 ↗]
-                          </a>
+                  <div className="ingredient-card-grid">
+                    {recipeData.cartItems.map((item) => {
+                      const isChecked = selectedItemIds.includes(item.id);
+                      return (
+                        <div
+                          key={item.id}
+                          className={`ingredient-visual-card ${isChecked ? 'checked' : ''}`}
+                        >
+                          <div>
+                            <div className="ingredient-thumb-circle">
+                              {getIngredientEmoji(item.name)}
+                            </div>
+                            <strong style={{ fontSize: '14px', display: 'block', color: 'var(--text-main)' }}>
+                              {item.name}
+                            </strong>
+                            <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', display: 'block', margin: '2px 0 6px' }}>
+                              {item.unitLabel} · 필요 {item.requiredAmount}
+                            </span>
+                            <strong style={{ fontSize: '14px', color: 'var(--brand-orange)', display: 'block', marginBottom: '8px' }}>
+                              {item.price.toLocaleString()}원
+                            </strong>
+                          </div>
+
+                          <div>
+                            <label
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '5px',
+                                fontSize: '12px',
+                                fontWeight: '700',
+                                color: isChecked ? 'var(--brand-green-dark)' : 'var(--text-sub)',
+                                cursor: 'pointer',
+                                marginBottom: '6px',
+                              }}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() => toggleList(selectedItemIds, setSelectedItemIds, item.id)}
+                              />
+                              소분 구매하기
+                            </label>
+                            <div className="cart-links" style={{ justifyContent: 'center', fontSize: '11px' }}>
+                              <a href={item.coupangUrl} target="_blank" rel="noreferrer" style={{ color: '#0073e9' }}>
+                                쿠팡 ↗
+                              </a>
+                              <a href={item.kurlyUrl} target="_blank" rel="noreferrer" style={{ color: '#5f0080' }}>
+                                컬리 ↗
+                              </a>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                      <strong style={{ fontSize: '15px', color: '#231f1d' }}>
-                        {item.price.toLocaleString()}원
-                      </strong>
-                    </div>
-                  ))
+                      );
+                    })}
+                  </div>
                 )}
               </div>
             </div>
 
-            {/* 오른쪽 열: 결제 영수증 요약 및 조리 시작 액션 */}
+            {/* 오른쪽 열: 장바구니 금액 영수증 요약 */}
             <div className="card" style={{ marginBottom: 0 }}>
               <h3 className="section-title" style={{ fontSize: '17px', marginBottom: '14px' }}>
-                🧾 예상 결제 및 절약 영수증
+                🧾 장바구니 요약 영수증
               </h3>
 
               <div
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
-                  padding: '12px 0',
-                  borderBottom: '1px dashed #d8cfc3',
-                  fontSize: '14px',
-                  color: '#5c534d',
+                  padding: '10px 0',
+                  borderBottom: '1px dashed var(--border-strong)',
+                  fontSize: '13.5px',
+                  color: 'var(--text-sub)',
                 }}
               >
                 <span>평균 배달 음식 주문 금액</span>
@@ -1039,14 +1154,28 @@ return (
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
+                  padding: '10px 0',
+                  borderBottom: '1px dashed var(--border-strong)',
+                  fontSize: '13.5px',
+                  color: 'var(--text-sub)',
+                }}
+              >
+                <span>선택한 소분 식재료 ({selectedCartItems.length}종)</span>
+                <span>{totalCartPrice.toLocaleString()}원</span>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
                   marginTop: '14px',
                   fontSize: '19px',
                   fontWeight: '800',
-                  color: '#231f1d',
+                  color: 'var(--text-main)',
                 }}
               >
-                <span>예상 장바구니 합계</span>
-                <span style={{ color: '#e65c2e' }}>{totalCartPrice.toLocaleString()}원</span>
+                <span>예상 총액</span>
+                <span style={{ color: 'var(--brand-orange)' }}>{totalCartPrice.toLocaleString()}원</span>
               </div>
 
               {savedMoney > 0 && (
@@ -1056,18 +1185,18 @@ return (
               )}
 
               {totalCartPrice > 0 && (
-                <button className="toss-btn" onClick={handleTossPayment}>
-                  💳 {totalCartPrice.toLocaleString()}원 토스페이먼츠 테스트 결제
+                <button className="toss-btn" style={{ marginTop: '14px' }} onClick={handleTossPayment}>
+                  💳 {totalCartPrice.toLocaleString()}원 토스페이먼츠 결제
                 </button>
               )}
 
               <button
                 className="primary-btn"
-                style={{ marginTop: '12px', background: '#231f1d', boxShadow: 'none' }}
+                style={{ marginTop: '10px' }}
                 onClick={handleQuickDemoOrder}
               >
                 {totalCartPrice > 0
-                  ? '👨‍🍳 주문 완료 & 남은 재료 DB 저장 후 조리 시작 →'
+                  ? '👨‍🍳 주문 완료 & 조리 시작 →'
                   : '👨‍🍳 보유 재료만으로 바로 조리 시작 →'}
               </button>
             </div>
@@ -1075,10 +1204,10 @@ return (
         </div>
       )}
 
-      {/* ==================== [4페이지] 핸즈프리 동영상 조리 모드 (PC 2열 레이아웃) ==================== */}
+      {/* ==================== [4페이지] 조리 가이드 화면 (가로 스텝 카드 + 음성 파형 + 미니 영상) ==================== */}
       {currentPage === 'cook' && recipeData && (
-        <div className="section" style={{ padding: '28px 36px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+        <div className="section" style={{ padding: '24px 32px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
             <button
               className="chip"
               style={{ fontWeight: '700', borderRadius: '12px' }}
@@ -1086,118 +1215,81 @@ return (
             >
               ← 3단계: 장바구니로 돌아가기
             </button>
-            <span style={{ fontSize: '13px', color: '#5c534d', fontWeight: '600' }}>4 / 4 단계 (조리 모드)</span>
+            <span style={{ fontSize: '13px', color: 'var(--text-sub)', fontWeight: '700' }}>4 / 4 단계 (조리 가이드)</span>
           </div>
 
+          {/* 상단 가로형 STEP 1 · STEP 2 · STEP 3 카드 */}
+          <div className="card" style={{ marginBottom: 0 }}>
+            <h2 className="section-title" style={{ marginBottom: '12px' }}>
+              🔥 {recipeData.recipeName} — 단계별 조리 가이드
+            </h2>
+            <div className="cook-steps-horizontal">
+              {recipeData.steps?.map((s, idx) => (
+                <div
+                  key={s.step}
+                  className={`step-card ${currentCookStep === idx ? 'active-step' : ''}`}
+                  onClick={() => {
+                    setCurrentCookStep(idx);
+                    setTimerSeconds(s.timerSeconds || 180);
+                    setIsTimerRunning(false);
+                  }}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                      <strong style={{ color: currentCookStep === idx ? 'var(--brand-orange)' : 'var(--brand-green-dark)' }}>
+                        STEP {s.step}
+                      </strong>
+                      <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>권장 {s.timerSeconds}초</span>
+                    </div>
+                    <p style={{ fontSize: '13.5px', lineHeight: '1.5', color: 'var(--text-main)' }}>{s.instruction}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 하단 2열: 왼쪽(타이머 + 음성 파형 + 영상) / 오른쪽(실시간 요리 Q&A RAG 챗봇) */}
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(440px, 1fr))',
-              gap: '24px',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))',
+              gap: '20px',
               alignItems: 'start',
             }}
           >
-            {/* 왼쪽 열: 유튜브 동영상 + 단계별 레시피 카드 */}
+            {/* 왼쪽 열: 타이머 & 음성 제어 바 + 유튜브 미니 가이드 */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div className="card" style={{ marginBottom: 0 }}>
-                <h2 className="section-title">🎥 {recipeData.recipeName} 조리 가이드</h2>
-
-                {recipeData.youtubeVideo ? (
-                  <div style={{ margin: '12px 0 0', borderRadius: '14px', overflow: 'hidden' }}>
-                    <iframe
-                      width="100%"
-                      height="310"
-                      src={`https://www.youtube.com/embed/${recipeData.youtubeVideo.videoId}`}
-                      title={recipeData.youtubeVideo.title}
-                      frameBorder="0"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                    />
-                    <div style={{ textAlign: 'right', marginTop: '6px' }}>
-                      <a
-                        href={`https://www.youtube.com/watch?v=${recipeData.youtubeVideo.videoId}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{ fontSize: '12px', color: '#8e837b', textDecoration: 'underline' }}
-                      >
-                        영상이 재생되지 않으면 YouTube에서 직접 보기 ↗
-                      </a>
-                    </div>
-                  </div>
-                ) : (
-                  <div style={{ marginTop: '8px' }}>
-                    <p style={{ fontSize: '13px', color: '#5c534d', margin: 0 }}>
-                      유튜브 영상이 검색되지 않아 단계별 텍스트·음성 가이드를 제공합니다.
-                    </p>
-                    <a
-                      href={`https://www.youtube.com/results?search_query=${encodeURIComponent(recipeData.recipeName + ' 레시피')}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{
-                        display: 'inline-block',
-                        marginTop: '10px',
-                        padding: '8px 14px',
-                        background: '#ff0000',
-                        color: '#ffffff',
-                        borderRadius: '8px',
-                        fontSize: '13px',
-                        fontWeight: '700',
-                        textDecoration: 'none',
-                      }}
-                    >
-                      ▶ 유튜브에서 '{recipeData.recipeName}' 영상 직접 보기
-                    </a>
-                  </div>
-                )}
-              </div>
-
-              <div>
-                {recipeData.steps?.map((s, idx) => (
-                  <div
-                    key={s.step}
-                    className={`step-card ${currentCookStep === idx ? 'active-step' : ''}`}
-                    onClick={() => {
-                      setCurrentCookStep(idx);
-                      setTimerSeconds(s.timerSeconds || 180);
-                      setIsTimerRunning(false);
-                    }}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                      <strong style={{ color: currentCookStep === idx ? '#e65c2e' : '#231f1d' }}>
-                        STEP {s.step}
-                      </strong>
-                      <span style={{ fontSize: '12px', color: '#8e837b' }}>권장 {s.timerSeconds}초</span>
-                    </div>
-                    <p style={{ fontSize: '14px', lineHeight: '1.55', color: '#231f1d' }}>{s.instruction}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* 오른쪽 열: 핸즈프리 음성 제어 + 타이머 + 실시간 요리 Q&A RAG 챗봇 */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div className="voice-bar" style={{ marginBottom: 0 }}>
-                <div style={{ fontSize: '12px', paddingRight: '8px' }}>
-                  <strong>🎙 핸즈프리 음성 제어</strong>
-                  <p style={{ opacity: 0.85, marginTop: '3px' }}>{voiceLog}</p>
-                </div>
-                <button className="mic-btn" onClick={startVoiceCommand}>
-                  {isListening ? '듣는 중...' : '말하기'}
-                </button>
-              </div>
-
               <div
                 className="card"
-                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 0 }}
+                style={{
+                  marginBottom: 0,
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '12px',
+                }}
               >
                 <div>
-                  <span style={{ fontSize: '12px', color: '#5c534d' }}>현재 단계 타이머</span>
-                  <div style={{ fontSize: '30px', fontWeight: '800', color: '#e65c2e' }}>
+                  <span style={{ fontSize: '12px', color: 'var(--text-sub)', display: 'block' }}>
+                    현재 단계 타이머 (STEP {currentCookStep + 1})
+                  </span>
+                  <div style={{ fontSize: '32px', fontWeight: '800', color: 'var(--brand-orange)' }}>
                     {formatTime(timerSeconds)}
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: '8px' }}>
+
+                {/* 음성 파형 비주얼 */}
+                <div className="voice-wave-bars" aria-hidden="true">
+                  <span style={{ height: '10px' }} />
+                  <span />
+                  <span />
+                  <span />
+                  <span />
+                </div>
+
+                <div style={{ display: 'flex', gap: '6px' }}>
                   <button className="chip selected" onClick={() => setIsTimerRunning(!isTimerRunning)}>
                     {isTimerRunning ? '일시정지' : '타이머 시작'}
                   </button>
@@ -1213,7 +1305,71 @@ return (
                 </div>
               </div>
 
-              {/* 실시간 요리 Q&A RAG 챗봇 */}
+              <div className="voice-bar" style={{ marginBottom: 0 }}>
+                <div style={{ fontSize: '12px', paddingRight: '8px' }}>
+                  <strong>🎙 핸즈프리 음성 제어</strong>
+                  <p style={{ opacity: 0.85, marginTop: '3px' }}>{voiceLog}</p>
+                </div>
+                <button className="mic-btn" onClick={startVoiceCommand}>
+                  {isListening ? '듣는 중...' : '말하기'}
+                </button>
+              </div>
+
+              <div className="card" style={{ marginBottom: 0 }}>
+                <h3 className="section-title" style={{ fontSize: '15px', marginBottom: '8px' }}>
+                  🎥 참고 조리 영상
+                </h3>
+                {recipeData.youtubeVideo ? (
+                  <div style={{ borderRadius: '12px', overflow: 'hidden' }}>
+                    <iframe
+                      width="100%"
+                      height="240"
+                      src={`https://www.youtube.com/embed/${recipeData.youtubeVideo.videoId}`}
+                      title={recipeData.youtubeVideo.title}
+                      frameBorder="0"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                    <div style={{ textAlign: 'right', marginTop: '6px' }}>
+                      <a
+                        href={`https://www.youtube.com/watch?v=${recipeData.youtubeVideo.videoId}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ fontSize: '12px', color: 'var(--text-muted)', textDecoration: 'underline' }}
+                      >
+                        영상이 재생되지 않으면 YouTube에서 직접 보기 ↗
+                      </a>
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <p style={{ fontSize: '13px', color: 'var(--text-sub)', margin: '0 0 10px' }}>
+                      유튜브 영상이 검색되지 않아 단계별 텍스트·음성 가이드를 제공합니다.
+                    </p>
+                    <a
+                      href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${recipeData.recipeName} 레시피`)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        display: 'inline-block',
+                        padding: '8px 14px',
+                        background: '#ff0000',
+                        color: '#ffffff',
+                        borderRadius: '8px',
+                        fontSize: '13px',
+                        fontWeight: '700',
+                        textDecoration: 'none',
+                      }}
+                    >
+                      ▶ 유튜브에서 &apos;{recipeData.recipeName}&apos; 영상 직접 보기
+                    </a>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 오른쪽 열: 실시간 요리 Q&A RAG 챗봇 + 요리 완료 버튼 */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div className="card" style={{ borderColor: '#bee3f8', background: '#f8fbff', marginBottom: 0 }}>
                 <h3 className="section-title" style={{ fontSize: '15px', marginBottom: '4px', color: '#2b6cb0' }}>
                   💬 실시간 요리 Q&A 도우미 (RAG)
@@ -1255,9 +1411,9 @@ return (
                       key={idx}
                       style={{
                         alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start',
-                        background: msg.role === 'user' ? '#e65c2e' : '#ffffff',
-                        color: msg.role === 'user' ? '#ffffff' : '#231f1d',
-                        border: msg.role === 'user' ? 'none' : '1px solid #e8e1d7',
+                        background: msg.role === 'user' ? 'var(--brand-orange)' : '#ffffff',
+                        color: msg.role === 'user' ? '#ffffff' : 'var(--text-main)',
+                        border: msg.role === 'user' ? 'none' : '1px solid var(--border-light)',
                         borderRadius: '12px',
                         padding: '8px 12px',
                         fontSize: '13px',
@@ -1274,7 +1430,7 @@ return (
                     </div>
                   ))}
                   {qaLoading && (
-                    <div style={{ fontSize: '12px', color: '#5c534d' }}>답변을 찾고 있습니다...</div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-sub)' }}>답변을 찾고 있습니다...</div>
                   )}
                 </div>
 
@@ -1299,12 +1455,8 @@ return (
                 </div>
               </div>
 
-              <button
-                className="primary-btn"
-                style={{ background: '#235d3a', boxShadow: 'none' }}
-                onClick={handleCompleteCooking}
-              >
-                🎉 요리 완료! 새 메뉴 추천받으러 가기
+              <button className="primary-btn" onClick={handleCompleteCooking}>
+                🎉 요리 완료! 냉장고 잔여 수량 차감 후 처음으로 →
               </button>
             </div>
           </div>
